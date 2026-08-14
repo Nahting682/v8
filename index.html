@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#1f6d9c" />
+  <title>Plant Inspection Checklist</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>Plant Inspection Checklist</h1>
+      <p id="todayLabel"></p><div id="onlineStatus" class="small">Connecting to live database…</div><div id="appVersion" class="small">v7 factory system</div>
+    </div>
+    <div class="header-actions system-nav">
+      <button class="primary" id="dashboardBtn">Operations Dashboard</button>
+      <button class="secondary" id="historyBtn">Prestart Records</button>
+      <button class="secondary" id="maintenanceBtn">Maintenance</button>
+      <button class="secondary" id="inventoryBtn">Inventory</button>
+      <button class="secondary" id="documentsBtn">Documents</button>
+      <button class="secondary" id="reportsBtn">Reports</button>
+      <button class="secondary" id="settingsBtn">Settings</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card details-grid">
+      <label data-field-key="machine"><span class="field-label">Machine</span>
+        <select id="machineSelect" required></select>
+      </label>
+      <label data-field-key="operator"><span class="field-label">Inspected By</span>
+        <select id="operatorSelect" required></select>
+      </label>
+      <label data-field-key="inspection_date"><span class="field-label">Date</span>
+        <input id="inspectionDate" type="date" required />
+        <span id="inspectionDay" class="small"></span>
+      </label>
+    </section>
+
+    <section class="card">
+      <div class="section-title-row">
+        <h2>Inspection Items</h2>
+        <span class="hint">Select Yes, No or N/A for every item.</span>
+      </div>
+      <div id="checklist"></div>
+    </section>
+
+    <section class="card">
+      <h2>Daily Operator Sign-Off</h2>
+      <label data-field-key="general_comments"><span class="field-label">General Comments</span>
+        <textarea id="generalComments" rows="3"></textarea>
+      </label>
+
+      <div class="signature-grid">
+        <div class="signature-card" data-field-key="operator_signature">
+          <h3><span class="field-label">Operator Signature</span> <span class="required" id="signatureRequiredBadge">Required</span></h3>
+          <canvas id="operatorSignature" width="700" height="220"></canvas>
+          <div class="signature-actions">
+            <button type="button" class="secondary" data-clear="operatorSignature">Clear Signature</button>
+          </div>
+          <div class="small" id="operatorSignedAt">Not signed</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="action-bar">
+      <button class="secondary" id="resetBtn">Reset Form</button>
+      <button class="primary" id="saveBtn">Complete Inspection & Save PDF</button>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog" class="system-dialog admin-settings-dialog">
+    <div class="dialog-shell admin-shell">
+      <div class="dialog-header">
+        <div><h2>Admin Settings</h2><div class="small">Live system configuration — changes apply to every device.</div></div>
+        <div class="admin-header-actions"><span class="admin-unlocked-badge">🔓 Admin Unlocked</span><button type="button" class="icon-btn" id="closeSettingsBtn">×</button></div>
+      </div>
+      <div class="admin-tabs" id="adminTabs">
+        <button class="admin-tab active" data-admin-tab="form">Prestart Form</button>
+        <button class="admin-tab" data-admin-tab="people">Operators</button>
+        <button class="admin-tab" data-admin-tab="machines">Machines & Questions</button>
+        <button class="admin-tab" data-admin-tab="inventory">Inventory Setup</button>
+        <button class="admin-tab" data-admin-tab="security">Security & Backup</button>
+      </div>
+
+      <section class="admin-pane" data-admin-pane="form">
+        <div class="admin-section-head"><div><h3>Prestart Form Fields</h3><p class="hint">Rename, hide or make sections required without editing code.</p></div></div>
+        <div id="fieldConfigManager" class="config-card-list"></div>
+      </section>
+
+      <section class="admin-pane hidden" data-admin-pane="people">
+        <div class="admin-section-head"><div><h3>Operators</h3><p class="hint">Add, rename or remove operators. Old records stay unchanged.</p></div></div>
+        <div class="admin-add-row"><input id="adminNewOperator" placeholder="New operator name"><button type="button" class="primary" id="adminAddOperatorBtn">Add Operator</button></div>
+        <div id="adminOperatorList" class="editable-list"></div>
+      </section>
+
+      <section class="admin-pane hidden" data-admin-pane="machines">
+        <div class="admin-section-head"><div><h3>Machines</h3><p class="hint">Manage machines and the exact questions each machine shows.</p></div></div>
+        <div class="admin-add-row"><input id="adminNewMachine" placeholder="New machine name"><button type="button" class="primary" id="adminAddMachineBtn">Add Machine</button></div>
+        <div id="adminMachineList" class="editable-list compact-editable"></div>
+        <div class="question-editor-card">
+          <div class="admin-section-head"><div><h3>Machine Questions</h3><p class="hint">Choose a machine, then edit, add, delete or reorder its checklist.</p></div></div>
+          <div class="question-machine-toolbar"><select id="questionMachineSelect"></select><button type="button" class="secondary" id="refreshQuestionEditorBtn">Refresh</button></div>
+          <div class="admin-add-row"><input id="adminNewQuestion" placeholder="New question"><button type="button" class="primary" id="adminAddQuestionBtn">Add Question</button></div>
+          <div id="machineQuestionEditor" class="editable-list question-edit-list"></div>
+        </div>
+      </section>
+
+      <section class="admin-pane hidden" data-admin-pane="inventory">
+        <div class="admin-section-head"><div><h3>Inventory Setup</h3><p class="hint">Edit categories and units used by the live inventory system.</p></div></div>
+        <div class="admin-two-col">
+          <div class="admin-card"><h4>Categories</h4><div class="admin-add-row"><input id="newInventoryCategory" placeholder="New category"><button type="button" class="primary" id="addInventoryCategoryBtn">Add</button></div><div id="inventoryCategoryManager" class="editable-list"></div></div>
+          <div class="admin-card"><h4>Units</h4><div class="admin-add-row"><input id="newInventoryUnit" placeholder="ea / bag / L / kg"><button type="button" class="primary" id="addInventoryUnitBtn">Add</button></div><div id="inventoryUnitManager" class="editable-list"></div></div>
+        </div>
+        <div class="admin-note"><strong>Minimum stock:</strong> edit each inventory item inside Inventory. The live stock bar turns amber as it approaches minimum and red at/below minimum.</div>
+      </section>
+
+      <section class="admin-pane hidden" data-admin-pane="security">
+        <div class="admin-two-col">
+          <div class="admin-card"><h4>Change Admin PIN</h4><label>Current PIN<input id="changePinOld" type="password" inputmode="numeric"></label><label>New PIN<input id="changePinNew" type="password" inputmode="numeric"></label><button type="button" class="primary" id="changeAdminPinBtn">Change PIN</button></div>
+          <div class="admin-card"><h4>Backup</h4><p class="hint">Local backup is an extra copy only. Live data remains in Supabase.</p><div class="settings-tool-actions"><button type="button" class="secondary" id="backupDataBtn">Backup Local Data</button><button type="button" class="secondary" id="restoreDataBtn">Restore Local Backup</button><input id="restoreDataInput" type="file" accept="application/json,.json" hidden></div></div>
+        </div>
+        <div class="security-status-card"><strong>Protected actions</strong><p>Settings edits, stock edits, maintenance edits, document deletion and saved inspection deletion require the admin PIN.</p></div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="adminPinDialog" class="pin-dialog">
+    <div class="dialog-shell pin-shell">
+      <div class="pin-icon">🔒</div><h2 id="pinDialogTitle">Admin PIN</h2><p class="hint" id="pinDialogHelp">Enter the admin PIN to continue.</p>
+      <input id="adminPinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <div class="pin-actions"><button type="button" class="secondary" id="cancelPinBtn">Cancel</button><button type="button" class="primary" id="confirmPinBtn">Unlock</button></div>
+      <div id="pinError" class="pin-error hidden"></div>
+    </div>
+  </dialog>
+
+
+  <dialog id="dashboardDialog" class="system-dialog">
+    <div class="dialog-shell ops-dashboard-shell">
+      <div class="dialog-header">
+        <div class="dashboard-heading">
+          <div class="dashboard-title-line"><h2>Production Operations Dashboard</h2><span class="live-badge">LIVE</span></div>
+          <div class="small" id="dashboardUpdated"></div>
+        </div>
+        <button type="button" class="icon-btn" id="closeDashboardBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="ops-stat-grid">
+        <div class="ops-stat-card"><span>Prestarts Today</span><strong id="statCompleted">0</strong><small id="opsPrestartSub">Loading…</small></div>
+        <div class="ops-stat-card"><span>Issues Found</span><strong id="statIssues">0</strong><small>From today's prestarts</small></div>
+        <div class="ops-stat-card"><span>Open Maintenance</span><strong id="opsMaintenanceCount">0</strong><small id="opsMaintenanceSub">Loading…</small></div>
+        <div class="ops-stat-card"><span>Low Stock</span><strong id="opsLowStockCount">0</strong><small>At or below minimum</small></div>
+      </div>
+
+      <div class="ops-dashboard-grid">
+        <section class="ops-panel ops-span-2">
+          <div class="ops-panel-head"><div><h3>Today's Prestarts</h3><span class="small">Live inspection activity</span></div><button type="button" class="secondary compact-btn" id="opsOpenHistoryBtn">View All</button></div>
+          <div class="history-filters dashboard-filters compact-filters">
+            <input id="dashboardSearch" placeholder="Filter operator or machine" />
+            <input id="dashboardDate" type="date" />
+            <button type="button" class="secondary" id="dashboardTodayBtn">Today</button>
+            <button type="button" class="secondary" id="dashboardDownloadAllBtn">PDF ZIP</button>
+          </div>
+          <div class="dashboard-table-card ops-table">
+            <div class="dashboard-table-head"><span>Operator / Machine</span><span>Status</span><span>Completed</span><span>Actions</span></div>
+            <div id="dashboardList"></div>
+          </div>
+          <span id="statOperators" class="hidden">0</span><span id="statMachines" class="hidden">0</span>
+        </section>
+
+        <section class="ops-panel">
+          <div class="ops-panel-head"><div><h3>Maintenance Attention</h3><span class="small">Open and high-priority work</span></div><button type="button" class="secondary compact-btn" id="opsOpenMaintenanceBtn">Open</button></div>
+          <div id="opsMaintenancePreview" class="ops-mini-list"></div>
+        </section>
+
+        <section class="ops-panel">
+          <div class="ops-panel-head"><div><h3>Inventory Alerts</h3><span class="small">Items needing attention</span></div><button type="button" class="secondary compact-btn" id="opsOpenInventoryBtn">Open</button></div>
+          <div id="opsInventoryPreview" class="ops-mini-list"></div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="historyDialog">
+    <form method="dialog" class="dialog-shell wide-dialog">
+      <div class="dialog-header">
+        <h2>Saved Inspections</h2>
+        <button class="icon-btn" value="cancel" aria-label="Close">×</button>
+      </div>
+      <div class="history-filters">
+        <input id="historySearch" placeholder="Search machine or operator" />
+        <input id="historyDate" type="date" />
+        <button type="button" class="secondary" id="clearHistoryFilters">Clear Filters</button>
+      </div>
+      <div class="bulk-bar">
+        <div>
+          <strong>Bulk PDF Download</strong>
+          <span class="small">Downloads every PDF matching the search/date filters below.</span>
+        </div>
+        <button type="button" class="primary bulk-download-btn" id="historyDownloadAllBtn">Download PDFs (.ZIP)</button>
+      </div>
+      <div id="bulkProgress" class="bulk-progress hidden"></div>
+      <div id="historyList"></div>
+    </form>
+  </dialog>
+
+
+  <dialog id="maintenanceDialog" class="system-dialog">
+    <div class="dialog-shell module-shell">
+      <div class="dialog-header"><div><h2>Maintenance</h2><div class="small">Repairs, faults, scheduled servicing and machine downtime</div></div><button type="button" class="icon-btn" id="closeMaintenanceBtn">×</button></div>
+      <div class="module-stats"><div><strong id="maintOpenCount">0</strong><span>Open</span></div><div><strong id="maintHighCount">0</strong><span>High Priority</span></div><div><strong id="maintDueCount">0</strong><span>Due / Overdue</span></div></div>
+      <div class="module-toolbar"><input id="maintenanceSearch" placeholder="Search machine, job or assignee"><select id="maintenanceStatusFilter"><option value="">All statuses</option><option>Open</option><option>In Progress</option><option>Waiting Parts</option><option>Completed</option></select><button type="button" class="primary" id="newMaintenanceBtn">+ New Job</button></div>
+      <div id="maintenanceForm" class="module-form hidden">
+        <div class="form-grid">
+          <label>Machine<select id="maintMachine"></select></label>
+          <label>Job / Fault<input id="maintTitle" placeholder="e.g. Guard inspection"></label>
+          <label>Priority<select id="maintPriority"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label>
+          <label>Status<select id="maintStatus"><option>Open</option><option>In Progress</option><option>Waiting Parts</option><option>Completed</option></select></label>
+          <label>Assigned To<input id="maintAssigned" placeholder="Name / team"></label>
+          <label>Due Date<input id="maintDueDate" type="date"></label>
+        </div>
+        <label>Notes<textarea id="maintNotes" rows="3"></textarea></label>
+        <div class="form-actions"><button type="button" class="secondary" id="cancelMaintenanceBtn">Cancel</button><button type="button" class="primary" id="saveMaintenanceBtn">Save Maintenance Job</button></div>
+      </div>
+      <div id="maintenanceList" class="module-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="inventoryDialog" class="system-dialog">
+    <div class="dialog-shell module-shell">
+      <div class="dialog-header"><div><h2>Inventory</h2><div class="small">Parts, consumables, stock levels and reorder points</div></div><button type="button" class="icon-btn" id="closeInventoryBtn">×</button></div>
+      <div class="module-stats"><div><strong id="inventoryTotalCount">0</strong><span>Items</span></div><div><strong id="inventoryLowCount">0</strong><span>Low Stock</span></div><div><strong id="inventoryZeroCount">0</strong><span>Out of Stock</span></div></div>
+      <div class="module-toolbar"><input id="inventorySearch" placeholder="Search item, category or location"><select id="inventoryFilter"><option value="">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option></select><button type="button" class="primary" id="newInventoryBtn">+ Add Item</button></div>
+      <div id="inventoryForm" class="module-form hidden"><input id="inventoryEditId" type="hidden">
+        <div class="form-grid">
+          <label>Item Name<input id="inventoryName"></label>
+          <label>Category<select id="inventoryCategory"></select></label>
+          <label>Quantity<input id="inventoryQuantity" type="number" step="0.01" value="0"></label>
+          <label>Minimum Stock<input id="inventoryMin" type="number" step="0.01" value="0"></label>
+          <label>Unit<select id="inventoryUnit"></select></label>
+          <label>Location<input id="inventoryLocation" placeholder="Store / machine area"></label>
+        </div>
+        <label>Notes<textarea id="inventoryNotes" rows="2"></textarea></label>
+        <div class="form-actions"><button type="button" class="secondary" id="cancelInventoryBtn">Cancel</button><button type="button" class="primary" id="saveInventoryBtn">Save Item</button></div>
+      </div>
+      <div id="inventoryList" class="module-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="documentsDialog" class="system-dialog">
+    <div class="dialog-shell module-shell">
+      <div class="dialog-header"><div><h2>Documents & Files</h2><div class="small">SOPs, manuals, maintenance files and factory documents in one place</div></div><button type="button" class="icon-btn" id="closeDocumentsBtn">×</button></div>
+      <div class="module-toolbar"><input id="documentsSearch" placeholder="Search files"><select id="documentsCategoryFilter"><option value="">All categories</option><option>SOP</option><option>Machine Manual</option><option>Maintenance</option><option>Safety</option><option>Other</option></select><button type="button" class="primary" id="showDocumentUploadBtn">+ Upload File</button></div>
+      <div id="documentUploadForm" class="module-form hidden">
+        <div class="form-grid">
+          <label>Category<select id="documentCategory"><option>SOP</option><option>Machine Manual</option><option>Maintenance</option><option>Safety</option><option>Other</option></select></label>
+          <label>Machine (optional)<select id="documentMachine"></select></label>
+          <label class="form-span-2">File<input id="documentFile" type="file"></label>
+        </div>
+        <div class="form-actions"><button type="button" class="secondary" id="cancelDocumentUploadBtn">Cancel</button><button type="button" class="primary" id="uploadDocumentBtn">Upload</button></div>
+      </div>
+      <div id="documentsList" class="module-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="reportsDialog" class="system-dialog">
+    <div class="dialog-shell module-shell">
+      <div class="dialog-header"><div><h2>Reports</h2><div class="small">Live operational summary from the same Supabase data</div></div><button type="button" class="icon-btn" id="closeReportsBtn">×</button></div>
+      <div class="reports-controls"><label>From<input id="reportFrom" type="date"></label><label>To<input id="reportTo" type="date"></label><button type="button" class="primary" id="refreshReportsBtn">Refresh Report</button></div>
+      <div class="module-stats report-stats"><div><strong id="reportPrestarts">0</strong><span>Prestarts</span></div><div><strong id="reportIssues">0</strong><span>Issues</span></div><div><strong id="reportMaintenance">0</strong><span>Maintenance Jobs</span></div><div><strong id="reportCompletedMaintenance">0</strong><span>Maintenance Completed</span></div></div>
+      <div class="ops-dashboard-grid">
+        <section class="ops-panel"><h3>Prestarts by Machine</h3><div id="reportMachineBreakdown" class="report-list"></div></section>
+        <section class="ops-panel"><h3>Maintenance by Status</h3><div id="reportMaintenanceBreakdown" class="report-list"></div></section>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script>if(!window.jspdf?.jsPDF){document.write('<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"><\/script>')}</script>
+  <script src="app.js"></script>
+</body>
+</html>
